@@ -209,6 +209,7 @@ h1, h2, h3,
   background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
   box-shadow: var(--card-shadow);
 }
+.portrait-frame picture { display: block; width: 100%; height: 100%; }
 .portrait-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .portrait-frame:hover { transform: translateY(-3px); }
 
@@ -673,7 +674,22 @@ h1, h2, h3,
   .contact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contact-card--resume { grid-column: 1 / -1; }
   .about-grid { grid-template-columns: 1fr; gap: 18px; }
-  .hero-right { display: none; }
+  .hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    row-gap: 0;
+  }
+  .hero-left { display: contents; }
+  .hero-heading { grid-area: 1 / 1; }
+  .hero-right { grid-area: 1 / 2; }
+  .hero-inner :is(.lead, .hero-ctas, .meta) { grid-column: 1 / -1; }
+  .portrait-frame {
+    width: clamp(64px, 20vw, 100px);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 14px;
+  }
   .lead { max-width: 100%; }
   .notes-hero { grid-template-columns: 1fr; gap: 36px; }
   .writing-grid { grid-template-columns: 1fr 1fr; }
@@ -687,9 +703,8 @@ h1, h2, h3,
   .contact-card--resume { grid-column: auto; }
   .contact-card { min-height: 138px; }
   .section-heading-row { align-items: flex-start; flex-direction: column; }
-  .hero-inner { flex-direction: column; align-items: flex-start; padding: 0 18px; }
+  .hero-inner { padding: 0 18px; }
   .title { font-size: 28px; }
-  .portrait-frame { width: 260px; height: 320px; }
   .notes-panel,
   .feature-story,
   .curiosity-board,

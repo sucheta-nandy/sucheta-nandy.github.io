@@ -50,7 +50,7 @@
 
   <link
     rel="stylesheet"
-    href="style.css?v=photography-nav"
+    href="style.css?v=mobile-portrait"
   />
 </head>
 
@@ -217,18 +217,17 @@
 
         <div class="hero-left">
 
-          <div class="eyebrow">
-            Data engineering · Applied AI · Machine learning
+          <div class="hero-heading">
+            <div class="eyebrow">
+              Data engineering · Applied AI · Machine learning
+            </div>
+
+            <h1 class="title">
+              <span class="static">
+                Sucheta Nandy
+              </span>
+            </h1>
           </div>
-
-
-          <h1 class="title">
-
-            <span class="static">
-              Sucheta Nandy
-            </span>
-
-          </h1>
 
 
           <p class="lead">
@@ -290,11 +289,10 @@
 
           <div class="portrait-frame glass">
 
-            <img
-              src="images/nycpic.jpg"
-              alt="Sucheta Nandy"
-              class="portrait-photo"
-            />
+            <picture>
+              <source media="(max-width: 1024px)" srcset="images/nycpic-mobile.webp" />
+              <img src="images/nycpic.jpg" alt="Sucheta Nandy" class="portrait-photo" />
+            </picture>
 
           </div>
 
