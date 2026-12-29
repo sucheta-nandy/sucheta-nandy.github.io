@@ -97,6 +97,13 @@ img { display: block; }
   transition: transform .35s ease;
 }
 .photo--opener img { object-position: 67% 56%; }
+.photo--dubai-daylight .image-link { position: relative; }
+.photo--dubai-daylight img {
+  position: absolute;
+  inset: auto 0 0;
+  height: 145%;
+  object-position: 60% bottom;
+}
 .photo figcaption {
   position: absolute;
   z-index: 1;
@@ -115,6 +122,19 @@ img { display: block; }
 @media (hover: hover) {
   .photo:hover figcaption { opacity: 1; }
   .photo:hover img { transform: scale(1.025); }
+}
+
+@media (max-width: 620px), (hover: none) {
+  .photo figcaption {
+    inset: auto auto .55rem .55rem;
+    max-width: calc(100% - 1.1rem);
+    padding: .35rem .55rem;
+    background: rgba(12, 11, 10, .85);
+    font: 500 .75rem/1.2 var(--body);
+    letter-spacing: .02em;
+    text-transform: none;
+    opacity: 1;
+  }
 }
 
 .photo-footer { border-top: 1px solid var(--rule); margin-top: 2rem; padding-block: 1.4rem; }
