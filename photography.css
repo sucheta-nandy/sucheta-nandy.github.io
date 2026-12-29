@@ -126,12 +126,12 @@ img { display: block; }
 
 @media (max-width: 620px), (hover: none) {
   .photo figcaption {
-    inset: auto auto .55rem .55rem;
-    max-width: calc(100% - 1.1rem);
-    padding: .35rem .55rem;
-    background: rgba(12, 11, 10, .85);
+    inset: auto 0 0;
+    padding: 1.15rem .75rem .65rem;
+    background: linear-gradient(transparent, rgba(12, 11, 10, .42));
     font: 500 .75rem/1.2 var(--body);
     letter-spacing: .02em;
+    text-shadow: 0 1px 4px #0c0b0a;
     text-transform: none;
     opacity: 1;
   }
