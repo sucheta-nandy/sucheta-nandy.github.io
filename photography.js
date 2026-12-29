@@ -1,4 +1,4 @@
-import { createDepthEffect } from './photography-depth.js?v=whole-frame-depth';
+import { createDepthEffect } from './photography-depth.js?v=smooth-depth';
 
 const viewer = document.querySelector('.lightbox');
 const stage = viewer.querySelector('.lightbox-stage');

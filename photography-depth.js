@@ -20,40 +20,25 @@ const fragmentSource = `
   varying vec2 vUV;
 
   float depthAt(vec2 uv) {
-    float depth = texture2D(uDepth, uv).r;
-    return mix(depth, sqrt(depth), 0.60);
-  }
-
-  vec2 sampleAt(vec2 uv, vec2 offset, float layer) {
-    return uv - offset * (layer - 0.16);
+    // Read the high and low bytes of the smoothed depth field.
+    return dot(texture2D(uDepth, uv).rg, vec2(256.0, 1.0) / 257.0);
   }
 
   void main() {
-    // Limit displacement only along the axis that could sample past an edge.
     vec2 uv = vUV;
-    vec2 margin = min(uv, 1.0 - uv);
-    vec2 offset = uMotion * vec2(0.075, 0.062);
-    vec2 limit = max(vec2(0.018), abs(offset) * 1.35);
-    offset *= smoothstep(vec2(0.0), limit, margin);
-    if (max(abs(offset.x), abs(offset.y)) < 0.0002) {
+    if (max(abs(uMotion.x), abs(uMotion.y)) < 0.003) {
       gl_FragColor = texture2D(uPhoto, uv);
       return;
     }
 
-    // Find the nearest matching surface so cliff edges don't double up over the sky.
-    const float STEP = 1.0 / 14.0;
-    float lower = 1.0;
-    for (int i = 0; i < 14; i++) {
-      if (depthAt(sampleAt(uv, offset, lower)) >= lower) break;
-      lower -= STEP;
+    // Follow a smooth field in short steps so pixels don't jump across silhouettes.
+    vec2 stepMotion = uMotion * vec2(0.064, 0.052) / 5.0;
+    for (int i = 0; i < 5; i++) {
+      vec2 margin = min(uv, 1.0 - uv);
+      vec2 edge = smoothstep(vec2(0.0), vec2(0.105), margin);
+      uv -= stepMotion * (depthAt(uv) - 0.34) * edge;
     }
-    float upper = min(1.0, lower + STEP);
-    for (int i = 0; i < 3; i++) {
-      float mid = (upper + lower) * 0.5;
-      if (depthAt(sampleAt(uv, offset, mid)) >= mid) lower = mid;
-      else upper = mid;
-    }
-    gl_FragColor = texture2D(uPhoto, sampleAt(uv, offset, (upper + lower) * 0.5));
+    gl_FragColor = texture2D(uPhoto, uv);
   }
 `;
 
@@ -114,7 +99,9 @@ function createRenderer(canvas) {
   return {
     upload(photo, depth) {
       uploadPhoto(photo);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       uploadDepth(depth);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
     },
     draw(x, y) {
       const width = canvas.clientWidth;
@@ -184,7 +171,7 @@ export function createDepthEffect(canvas, onUnavailable) {
       renderer ??= createRenderer(canvas);
       if (uploaded !== requested) {
         if (pending?.source !== requested) {
-          const depth = requested.replace(/\.webp$/, '-depth.png');
+          const depth = requested.replace(/\.webp$/, '-depth.png?v=smooth-depth');
           pending = { source: requested, images: Promise.all([loadImage(requested), loadImage(depth)]) };
         }
         const [photo, depth] = await pending.images;
