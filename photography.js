@@ -1,4 +1,4 @@
-import { createDepthEffect } from './photography-depth.js?v=fitted-viewer';
+import { createDepthEffect } from './photography-depth.js?v=desktop-fit';
 
 const viewer = document.querySelector('.lightbox');
 const frame = viewer.querySelector('figure');
@@ -6,10 +6,8 @@ const stage = frame.querySelector('.lightbox-stage');
 const viewerImage = viewer.querySelector('.lightbox-photo');
 const viewerTitle = viewer.querySelector('figcaption');
 const depthButton = viewer.querySelector('.lightbox-depth-toggle');
-const gallery = document.querySelector('.photo-grid');
-const frameLinks = [...gallery.querySelectorAll('.image-link')];
-const mobileLayout = matchMedia('(max-width: 620px)');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const frameLinks = [...document.querySelectorAll('.photo-grid .image-link')];
+const desktopDepth = matchMedia('(min-width: 621px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
 
 let currentFrame = 0;
 let opener;
@@ -22,20 +20,12 @@ const effect = createDepthEffect(viewer.querySelector('.lightbox-depth'), () => 
 });
 
 function updateDepthControl() {
-  depthButton.hidden = reducedMotion.matches;
+  depthButton.hidden = !desktopDepth.matches;
   depthButton.disabled = !depthAvailable;
-  const active = depthAvailable && useDepth && !reducedMotion.matches;
+  const active = depthAvailable && useDepth && desktopDepth.matches;
   depthButton.setAttribute('aria-pressed', String(active));
   depthButton.textContent = depthAvailable ? (active ? 'Depth on' : 'Depth off') : 'Depth unavailable';
   effect.setEnabled(active && viewer.open);
-}
-
-function scrollToPhoto(index, smooth = true) {
-  const target = Math.min(frameLinks.length - 1, Math.max(0, index));
-  gallery.scrollTo({
-    left: gallery.clientWidth * target,
-    behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto',
-  });
 }
 
 function showFrame(index) {
@@ -48,16 +38,6 @@ function showFrame(index) {
   viewerTitle.textContent = link.closest('figure').querySelector('figcaption').textContent;
   effect.setPhoto(link.href, Number(link.dataset.depthStrength ?? 1));
 }
-
-gallery.addEventListener('keydown', (event) => {
-  if (!mobileLayout.matches || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-  const index = frameLinks.indexOf(event.target);
-  if (index === -1) return;
-  event.preventDefault();
-  const next = Math.max(0, Math.min(frameLinks.length - 1, index + (event.key === 'ArrowLeft' ? -1 : 1)));
-  frameLinks[next].focus({ preventScroll: true });
-  scrollToPhoto(next);
-});
 
 if (typeof viewer.showModal === 'function') {
   for (const [index, link] of frameLinks.entries()) {
@@ -77,7 +57,7 @@ if (typeof viewer.showModal === 'function') {
     useDepth = !useDepth;
     updateDepthControl();
   });
-  reducedMotion.addEventListener('change', updateDepthControl);
+  desktopDepth.addEventListener('change', updateDepthControl);
   updateDepthControl();
 
   for (const button of viewer.querySelectorAll('[data-step]')) {
@@ -106,34 +86,22 @@ if (typeof viewer.showModal === 'function') {
   frame.addEventListener('touchstart', (event) => {
     swipeStart = event.touches.length === 1 ? event.touches[0] : null;
   }, { passive: true });
-  frame.addEventListener('touchmove', (event) => {
-    if (!swipeStart || event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    effect.move((touch.clientX - swipeStart.clientX) / 100, (touch.clientY - swipeStart.clientY) / 100);
-  }, { passive: true });
   frame.addEventListener('touchend', (event) => {
     if (!swipeStart || event.touches.length) return;
     const end = event.changedTouches[0];
     const x = end.clientX - swipeStart.clientX;
     const y = end.clientY - swipeStart.clientY;
     swipeStart = null;
-    effect.move(0, 0);
     if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.3) {
       showFrame(currentFrame + (x < 0 ? 1 : -1));
     }
   }, { passive: true });
   frame.addEventListener('touchcancel', () => {
     swipeStart = null;
-    effect.move(0, 0);
   }, { passive: true });
 
   viewer.addEventListener('close', () => {
     effect.setEnabled(false);
-    if (mobileLayout.matches) {
-      scrollToPhoto(currentFrame, false);
-      frameLinks[currentFrame].focus({ preventScroll: true });
-    } else {
-      opener?.focus();
-    }
+    opener?.focus({ preventScroll: true });
   });
 }

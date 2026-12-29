@@ -29,11 +29,12 @@ const fragmentSource = `
   }
 
   void main() {
-    // Zoom only as needed to keep the sampled image inside its edges.
-    float travel = max(abs(uMotion.x), abs(uMotion.y));
-    vec2 uv = 0.5 + (vUV - 0.5) * (1.0 - 0.17 * travel);
-    vec2 offset = uMotion * vec2(0.098, 0.078);
-    if (travel < 0.003) {
+    // Taper motion near the perimeter so the full photo remains framed.
+    vec2 uv = vUV;
+    vec2 margin = min(uv, 1.0 - uv);
+    vec2 fade = smoothstep(vec2(0.0), vec2(0.18), margin);
+    vec2 offset = uMotion * vec2(0.098, 0.078) * fade.x * fade.y;
+    if (max(abs(offset.x), abs(offset.y)) < 0.0002) {
       gl_FragColor = texture2D(uPhoto, uv);
       return;
     }
