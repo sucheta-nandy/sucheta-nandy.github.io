@@ -661,6 +661,11 @@ h1, h2, h3,
 .is-visible { opacity: 1; transform: none; }
 
 /* Responsive */
+@media (max-width: 1150px) {
+  .nav--portfolio .nav-links { display: none; }
+  .nav--portfolio .mobile-only { display: inline-flex; }
+}
+
 @media (max-width: 1024px) {
   .nav-links { display: none; }
   .mobile-only { display: inline-flex; }
@@ -714,6 +719,10 @@ h1, h2, h3,
 }
 .mobile-menu a {
   padding: 10px; border-radius: 10px; color: var(--fg); text-decoration: none;
+}
+.mobile-menu--portfolio {
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
 }
 
 /* Helpers */
