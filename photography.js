@@ -1,8 +1,7 @@
-import { createDepthEffect } from './photography-depth.js?v=desktop-fit';
+import { createDepthEffect } from './photography-depth.js?v=whole-frame-depth';
 
 const viewer = document.querySelector('.lightbox');
-const frame = viewer.querySelector('figure');
-const stage = frame.querySelector('.lightbox-stage');
+const stage = viewer.querySelector('.lightbox-stage');
 const viewerImage = viewer.querySelector('.lightbox-photo');
 const viewerTitle = viewer.querySelector('figcaption');
 const depthButton = viewer.querySelector('.lightbox-depth-toggle');
@@ -75,28 +74,28 @@ if (typeof viewer.showModal === 'function') {
     }
   });
 
-  stage.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch') return;
-    const rect = stage.getBoundingClientRect();
-    effect.move(2 * (event.clientX - rect.left) / rect.width - 1, 2 * (event.clientY - rect.top) / rect.height - 1);
-  });
-  stage.addEventListener('pointerleave', () => effect.move(0, 0));
+  window.addEventListener('pointermove', (event) => {
+    if (!viewer.open || !desktopDepth.matches || event.pointerType === 'touch') return;
+    effect.move(2 * event.clientX / window.innerWidth - 1, 2 * event.clientY / window.innerHeight - 1);
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => effect.move(0, 0));
 
   let swipeStart = null;
-  frame.addEventListener('touchstart', (event) => {
+  viewer.addEventListener('touchstart', (event) => {
     swipeStart = event.touches.length === 1 ? event.touches[0] : null;
   }, { passive: true });
-  frame.addEventListener('touchend', (event) => {
+  viewer.addEventListener('touchend', (event) => {
     if (!swipeStart || event.touches.length) return;
     const end = event.changedTouches[0];
     const x = end.clientX - swipeStart.clientX;
     const y = end.clientY - swipeStart.clientY;
     swipeStart = null;
     if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.3) {
+      if (event.cancelable) event.preventDefault();
       showFrame(currentFrame + (x < 0 ? 1 : -1));
     }
-  }, { passive: true });
-  frame.addEventListener('touchcancel', () => {
+  }, { passive: false });
+  viewer.addEventListener('touchcancel', () => {
     swipeStart = null;
   }, { passive: true });
 

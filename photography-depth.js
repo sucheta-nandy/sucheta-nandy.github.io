@@ -29,11 +29,12 @@ const fragmentSource = `
   }
 
   void main() {
-    // Taper motion near the perimeter so the full photo remains framed.
+    // Limit displacement only along the axis that could sample past an edge.
     vec2 uv = vUV;
     vec2 margin = min(uv, 1.0 - uv);
-    vec2 fade = smoothstep(vec2(0.0), vec2(0.18), margin);
-    vec2 offset = uMotion * vec2(0.098, 0.078) * fade.x * fade.y;
+    vec2 offset = uMotion * vec2(0.075, 0.062);
+    vec2 limit = max(vec2(0.018), abs(offset) * 1.35);
+    offset *= smoothstep(vec2(0.0), limit, margin);
     if (max(abs(offset.x), abs(offset.y)) < 0.0002) {
       gl_FragColor = texture2D(uPhoto, uv);
       return;
@@ -126,6 +127,12 @@ function createRenderer(canvas) {
         canvas.width = bufferWidth;
         canvas.height = bufferHeight;
       }
+
+      // Tilt the whole fitted photo, including its edges, while keeping it in view.
+      const travel = Math.max(Math.abs(x), Math.abs(y));
+      const perspective = Math.max(960, Math.max(width, height) * 2.6);
+      canvas.style.transform = travel < 0.003 ? 'none' :
+        `translate(${6 * x}px, ${5 * y}px) perspective(${perspective}px) rotateX(${-5.5 * y}deg) rotateY(${6 * x}deg) scale(${1 - 0.055 * travel})`;
 
       gl.viewport(0, 0, bufferWidth, bufferHeight);
       gl.uniform2f(motionUniform, x, y);
