@@ -73,6 +73,40 @@ async function loadImage(url) {
   return image;
 }
 
+function fittedTilt(width, height, x, y) {
+  const pitch = -5.5 * y;
+  const yaw = 6 * x;
+  const pitchRadians = pitch * Math.PI / 180;
+  const yawRadians = yaw * Math.PI / 180;
+  const perspective = Math.max(960, Math.max(width, height) * 2.6);
+  const offsetX = 6 * x;
+  const offsetY = 5 * y;
+  const halfWidth = width / 2;
+  const halfHeight = height / 2;
+  const edgePadding = Math.hypot(x, y);
+  const roomX = Math.max(1, halfWidth - Math.abs(offsetX) - edgePadding);
+  const roomY = Math.max(1, halfHeight - Math.abs(offsetY) - edgePadding);
+  const sinPitch = Math.sin(pitchRadians);
+  const cosPitch = Math.cos(pitchRadians);
+  const sinYaw = Math.sin(yawRadians);
+  const cosYaw = Math.cos(yawRadians);
+  let scale = 1;
+
+  // Reserve space for the nearest projected corner on each axis.
+  for (const cornerX of [-halfWidth, halfWidth]) {
+    for (const cornerY of [-halfHeight, halfHeight]) {
+      const rotatedX = cornerX * cosYaw;
+      const rotatedY = cornerY * cosPitch + cornerX * sinYaw * sinPitch;
+      const depth = (cornerY * sinPitch - cornerX * sinYaw * cosPitch) / perspective;
+      const scaleX = roomX / (Math.abs(rotatedX) + roomX * depth);
+      const scaleY = roomY / (Math.abs(rotatedY) + roomY * depth);
+      scale = Math.min(scale, scaleX, scaleY);
+    }
+  }
+
+  return `translate(${offsetX}px, ${offsetY}px) perspective(${perspective}px) rotateX(${pitch}deg) rotateY(${yaw}deg) scale(${scale})`;
+}
+
 function createRenderer(canvas) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false });
   if (!gl) throw new Error('WebGL is unavailable');
@@ -115,11 +149,7 @@ function createRenderer(canvas) {
         canvas.height = bufferHeight;
       }
 
-      // Tilt the whole fitted photo, including its edges, while keeping it in view.
-      const travel = Math.max(Math.abs(x), Math.abs(y));
-      const perspective = Math.max(960, Math.max(width, height) * 2.6);
-      canvas.style.transform = travel < 0.003 ? 'none' :
-        `translate(${6 * x}px, ${5 * y}px) perspective(${perspective}px) rotateX(${-5.5 * y}deg) rotateY(${6 * x}deg) scale(${1 - 0.055 * travel})`;
+      canvas.style.transform = Math.hypot(x, y) < 0.003 ? 'none' : fittedTilt(width, height, x, y);
 
       gl.viewport(0, 0, bufferWidth, bufferHeight);
       gl.uniform2f(motionUniform, x, y);
@@ -135,21 +165,32 @@ export function createDepthEffect(canvas, onUnavailable) {
   let uploaded;
   let pending;
   let renderer;
+  let contextLost = false;
   let animation;
+  let previousFrame;
   let x = 0, y = 0, targetX = 0, targetY = 0;
 
   function hide() {
+    if (animation !== undefined) cancelAnimationFrame(animation);
+    animation = previousFrame = undefined;
     canvas.hidden = true;
     x = y = targetX = targetY = 0;
   }
 
-  function draw() {
+  function draw(now) {
     animation = undefined;
     if (canvas.hidden) return;
-    const moving = Math.abs(targetX - x) > 0.003 || Math.abs(targetY - y) > 0.003;
-    x = moving ? x + (targetX - x) * 0.12 : targetX;
-    y = moving ? y + (targetY - y) * 0.12 : targetY;
+    const dx = targetX - x;
+    const dy = targetY - y;
+    const distance = Math.hypot(dx, dy);
+    const moving = distance > 0.003;
+    const elapsed = previousFrame === undefined ? 1000 / 60 : Math.min(32, now - previousFrame);
+    // Keep the easing consistent across refresh rates and cap sudden cursor jumps.
+    const fraction = moving ? Math.min(-Math.expm1(-elapsed / 95), elapsed * 0.0055 / distance) : 1;
+    x += dx * fraction;
+    y += dy * fraction;
     renderer.draw(x * strength, y * strength);
+    previousFrame = moving ? now : undefined;
     if (moving) animate();
   }
 
@@ -165,7 +206,7 @@ export function createDepthEffect(canvas, onUnavailable) {
 
   async function activate() {
     const requested = source;
-    if (!enabled || !requested) return;
+    if (!enabled || contextLost || !requested) return;
 
     try {
       renderer ??= createRenderer(canvas);
@@ -175,7 +216,7 @@ export function createDepthEffect(canvas, onUnavailable) {
           pending = { source: requested, images: Promise.all([loadImage(requested), loadImage(depth)]) };
         }
         const [photo, depth] = await pending.images;
-        if (!enabled || source !== requested) return;
+        if (!enabled || contextLost || source !== requested) return;
         if (uploaded !== requested) {
           renderer.upload(photo, depth);
           uploaded = requested;
@@ -188,13 +229,20 @@ export function createDepthEffect(canvas, onUnavailable) {
 
     if (!canvas.hidden) return;
     canvas.hidden = false;
-    x = 0.66;
-    y = -0.26;
-    renderer.draw(x * strength, y * strength);
+    renderer.draw(0, 0);
     animate();
   }
 
-  canvas.addEventListener('webglcontextlost', disable);
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    contextLost = true;
+    renderer = uploaded = undefined;
+    hide();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    activate();
+  });
   new ResizeObserver(animate).observe(canvas);
 
   return {
@@ -211,8 +259,9 @@ export function createDepthEffect(canvas, onUnavailable) {
       else hide();
     },
     move(horizontal, vertical) {
-      targetX = Math.max(-1, Math.min(1, horizontal));
-      targetY = Math.max(-1, Math.min(1, vertical));
+      const radius = Math.max(1, Math.hypot(horizontal, vertical));
+      targetX = horizontal / radius;
+      targetY = vertical / radius;
       animate();
     },
   };
